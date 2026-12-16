@@ -103,3 +103,8 @@ Windows players: even a "it loads" / "it doesn't load" report helps.
 Needs FM27 with BepInEx installed (the build compiles against FM27's generated interop assemblies,
 which are never copied into the output) and the .NET SDK. `make install` builds and copies the
 plugin into the macOS FM27 BepInEx folder; `make help` lists the other targets.
+
+## Support
+
+The mod is free and stays free. If it saved you time, you can support its development at
+[ko-fi.com/hanifnr](https://ko-fi.com/hanifnr).
