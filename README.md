@@ -46,7 +46,7 @@ player to it to read the opponent list from FM, then sets them back.
 |---|---|
 | FM version | tested on 27.2.x (Steam). Other versions show a warning in the window. |
 | macOS | Apple Silicon, with the FM27 BepInEx package below. Tested. |
-| Windows | **experimental, untested.** BepInEx 6 IL2CPP bleeding edge (be.788). Reports welcome. |
+| Windows | **on hold:** the mod currently crashes FM on startup on Windows (investigating). Don't install it on Windows for now. |
 | Online / network games | not tested; don't use it there |
 
 ## Install
@@ -60,7 +60,10 @@ player to it to read the opponent list from FM, then sets them back.
    `FM27-BepInEx/BepInEx/plugins/ManMarking/ManMarking.dll`.
 3. Launch FM27, open Tactics, press F7.
 
-### Windows (experimental)
+### Windows (on hold)
+
+> **Don't install on Windows for now.** A startup crash has been reported and is being investigated.
+> The steps below are kept for testing only.
 
 1. Download BepInEx 6 IL2CPP for Windows x64, build be.788 (the build the mod is compiled against):
    [BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.788+5b766a3.zip](https://builds.bepinex.dev/projects/bepinex_be/788/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.788%2B5b766a3.zip)
@@ -96,7 +99,6 @@ Bugs and ideas: open an issue. Please include your FM version, OS, and the logs:
 | macOS | `…/Football Manager 27/FM27-BepInEx/BepInEx/LogOutput.log` | `…/FM27-BepInEx/BepInEx/plugins/ManMarking/ManMarking-events.log` |
 | Windows | `<FM27 game folder>\BepInEx\LogOutput.log` | `<FM27 game folder>\BepInEx\plugins\ManMarking\ManMarking-events.log` |
 
-Windows players: even a "it loads" / "it doesn't load" report helps.
 
 ## Building from source
 
