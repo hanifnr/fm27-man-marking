@@ -1,0 +1,69 @@
+name: Bug report
+description: Something doesn't work or FM crashed
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks! Please fill in what you can. Logs help the most.
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      options: [macOS (Apple Silicon), Windows]
+    validations:
+      required: true
+  - type: input
+    id: fm
+    attributes:
+      label: FM version
+      placeholder: e.g. 27.2.0
+    validations:
+      required: true
+  - type: input
+    id: mod
+    attributes:
+      label: Mod version
+      description: From `LogOutput.log` ("FM27 Man Marking x.y.z loaded") or the release name
+      placeholder: e.g. 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: bepinex
+    attributes:
+      label: BepInEx version / package
+      placeholder: e.g. FM27 macOS package, or BepInEx 6 be.788 win-x64
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Tactics, press F7
+        2. Shift + drag ... onto ...
+        3. ...
+  - type: dropdown
+    id: crash
+    attributes:
+      label: Did FM crash or close?
+      options: ["No", "Yes"]
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Drag in `BepInEx/LogOutput.log` and `BepInEx/plugins/ManMarking/ManMarking-events.log`
+        (see the README's Feedback section for where they are). For a macOS crash, also the newest
+        `~/Library/Logs/DiagnosticReports/Football Manager 27-*.ips`.
+  - type: textarea
+    id: screens
+    attributes:
+      label: Screenshots
+      description: Optional. A screenshot of the F7 window and FM's instruction screen helps.

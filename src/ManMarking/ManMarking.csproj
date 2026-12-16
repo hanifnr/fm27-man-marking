@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- BepInEx 6 IL2CPP runs plugins on .NET 6 -->
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>ManMarking</AssemblyName>
+    <RootNamespace>ManMarking</RootNamespace>
+    <Version>1.0.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- BepInEx ships its own copies; output only our DLL -->
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <!-- Public builds: no PDB path (contains the local user folder) and no SourceLink URL in the DLL -->
+    <DebugType>none</DebugType>
+    <EnableSourceLink>false</EnableSourceLink>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Same build as the FM27 macOS package (be.788) -->
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.788"
+                      IncludeAssets="compile" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- v0.10: compile against FM27's generated interop assemblies (local install, never copied).
+       Needed for SI.Bindable request/binding calls (Il2Cpp spans and delegates). -->
+  <PropertyGroup>
+    <FMInterop Condition="'$(FMInterop)' == ''">$(HOME)/Library/Application Support/Steam/steamapps/common/Football Manager 27/FM27-BepInEx/BepInEx/interop</FMInterop>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(FMInterop)/Il2Cppmscorlib.dll" Private="false" />
+    <Reference Include="$(FMInterop)/SI.Core.dll" Private="false" />
+    <Reference Include="$(FMInterop)/SI.Bindable.dll" Private="false" />
+    <Reference Include="$(FMInterop)/SI.Bindable.Reference.Core.dll" Private="false" />
+    <Reference Include="$(FMInterop)/SI.Interop.dll" Private="false" />
+    <Reference Include="$(FMInterop)/FM.UI.dll" Private="false" />
+    <Reference Include="$(FMInterop)/FM.GamePlugin.dll" Private="false" />
+    <Reference Include="$(FMInterop)/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(FMInterop)/UnityEngine.UIElementsModule.dll" Private="false" />
+    <Reference Include="$(FMInterop)/UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="$(FMInterop)/Unity.InputSystem.dll" Private="false" />
+  </ItemGroup>
+
+</Project>
