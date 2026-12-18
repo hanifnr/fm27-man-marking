@@ -10,7 +10,7 @@ public class Plugin : BasePlugin
 {
     public const string Guid = "fm27.manmarking";
     public const string Name = "FM27 Man Marking";
-    public const string Version = "1.1.0";
+    public const string Version = "1.1.1";
     /// <summary>FM versions this build was tested on (prefix match on Application.version).</summary>
     public static readonly string[] TestedFm = { "27.2." };
 

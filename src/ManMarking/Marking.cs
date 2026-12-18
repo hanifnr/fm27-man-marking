@@ -154,23 +154,35 @@ internal static class Marking
     /// FM fills the opponents list only for a player set to Mark Specific Player. With nobody set that way,
     /// set one unmarked player to it for a moment, read the list, and set them back (option a, 2026-12-12).
     /// </summary>
+    /// The position list is read the same way (Mark Specific Position): its labels are in FM's language and
+    /// let the window place opponents whose labels aren't English ("MO (E)" in Portuguese = AM (L), 2026-12-18).
     static async Task ProbeOpponents(StateDto st, Config cfg)
     {
-        if (_opponents.Count > 1 || _probedGen == PiBinding.Generation) return;
+        var needOpp = _opponents.Count <= 1;
+        var needPos = _positions.Count <= 1;
+        if (!needOpp && !needPos || _probedGen == PiBinding.Generation) return;
         _probedGen = PiBinding.Generation;
         var slot = st.slots.Where(x => x.Slot > 0 && x.Position != 0 && x.Mode == 0).Select(x => (int?)x.Slot).FirstOrDefault();
         if (slot is not { } s) return;
         var errors = new List<string>();
         try
         {
-            await Write(new List<SetRequest> { new() { Slot = s, Mode = 34 } }, cfg, errors);
-            await ReadSlots(new List<int> { s });
+            if (needOpp)
+            {
+                await Write(new List<SetRequest> { new() { Slot = s, Mode = 34 } }, cfg, errors);
+                await ReadSlots(new List<int> { s });
+            }
+            if (needPos)
+            {
+                await Write(new List<SetRequest> { new() { Slot = s, Mode = 35 } }, cfg, errors);
+                await ReadSlots(new List<int> { s });
+            }
         }
         finally
         {
             await Write(new List<SetRequest> { new() { Slot = s, Mode = 0 } }, cfg, errors);
             var back = await ReadSlots(new List<int> { s });
-            EventSpy.Log($"# PANEL opponents read via slot {s}: {_opponents.Count} option(s); slot back to mode {back[s].Mode}"
+            EventSpy.Log($"# PANEL opponents read via slot {s}: {_opponents.Count} option(s), positions {_positions.Count}; slot back to mode {back[s].Mode}"
                          + (errors.Count > 0 ? $"; {string.Join("; ", errors)}" : ""));
         }
     }
@@ -180,10 +192,10 @@ internal static class Marking
         await CheckCandidates();
         if (_opponentsGen != PiBinding.Generation) { _opponents = new(); _opponentsGen = PiBinding.Generation; }
         var st = await ReadState();
-        if (st.opponents.Count <= 1 && _probedGen != PiBinding.Generation)
+        if ((st.opponents.Count <= 1 || _positions.Count <= 1) && _probedGen != PiBinding.Generation)
         {
             await ProbeOpponents(st, LoadConfig());
-            lock (CacheGate) st = _cache! with { opponents = _opponents };
+            lock (CacheGate) st = _cache! with { opponents = _opponents, positions = _positions };
             lock (CacheGate) _cache = st;
         }
         return st;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 — 2026-12-18
+
+- Fix: with FM in another language (e.g. Portuguese), opponents were drawn on top of each other in
+  the middle of the pitch. The mod now reads FM's own position names (it briefly sets one unmarked
+  player to Mark Specific Position, like it already does for the opponent list) and places opponents
+  correctly in any language.
+
 ## 1.1.0 — 2026-12-18
 
 - **Windows works.** The 1.0.0 startup crash is fixed: on Windows the mod now hooks FM only when

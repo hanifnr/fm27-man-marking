@@ -474,11 +474,44 @@ public static class InGamePanel
         return (b.Role, side);
     }
 
-    static readonly Regex LabelRx = new(@"\(([A-Z]+) \(([A-Z]+)\)\)\s*$");
+    // "Name (D (C))" in English, "Name (MO (E))" in Portuguese: any letters, FM's language.
+    static readonly Regex LabelRx = new(@"\(([^()\s]+) \(([^()\s]+)\)\)\s*$");
+    static readonly Regex PosRx = new(@"^\s*([^()\s]+) \(([^()\s]+)\)\s*$");
+    static Dictionary<string, string> _roleMap = new(), _sideMap = new();
+    static int _mapFrom = -1;
+
+    /// <summary>
+    /// Localized role/side abbreviations -> English, learned from FM's Mark Specific Position list (same values
+    /// as <see cref="Positions"/>, labels in FM's language). English labels map onto themselves.
+    /// </summary>
+    static void LearnPositionLabels(List<Opt>? positions)
+    {
+        if (positions == null || positions.Count == _mapFrom) return;
+        _mapFrom = positions.Count;
+        var roles = new Dictionary<string, string>();
+        var sides = new Dictionary<string, string>();
+        foreach (var o in positions)
+        {
+            var en = Positions.FirstOrDefault(p => p.Value == o.Value).Label;
+            if (en == null) continue;
+            var (l, e) = (PosRx.Match(o.Label ?? ""), PosRx.Match(en));
+            if (!l.Success || !e.Success) continue;
+            roles.TryAdd(l.Groups[1].Value, e.Groups[1].Value);
+            sides.TryAdd(l.Groups[2].Value, e.Groups[2].Value);
+        }
+        _roleMap = roles;
+        _sideMap = sides;
+    }
+
     static (string Role, string Side)? ParseLabel(string label)
     {
         var m = LabelRx.Match(label ?? "");
-        return m.Success ? (m.Groups[1].Value, m.Groups[2].Value) : null;
+        if (!m.Success) return null;
+        var (role, side) = (m.Groups[1].Value, m.Groups[2].Value);
+        // FM's own list is authoritative (English maps onto itself); without it, use the label as is.
+        if (_roleMap.TryGetValue(role, out var r)) role = r;
+        if (_sideMap.TryGetValue(side, out var sd)) side = sd;
+        return (role, side);
     }
 
     static string PosText((string Role, string Side)? p) => p is not { } v ? "?" : v.Role == "GK" ? "GK" : $"{v.Role} ({v.Side})";
@@ -514,6 +547,7 @@ public static class InGamePanel
         var ours = new List<(SlotState S, Vector2 P)>();
         foreach (var s in _state.slots)
             if (Decode(s.Position) is { } d) ours.Add((s, Spread(ours.Select(o => o.P), Pt(d, false))));
+        LearnPositionLabels(_state.positions);
         var opps = new List<(Opt O, Vector2 P)>();
         foreach (var o in _state.opponents.Where(o => o.Value >= 0))
             if (ParseLabel(o.Label) is { } d) opps.Add((o, Spread(opps.Select(x => x.P), Pt(d, true))));
