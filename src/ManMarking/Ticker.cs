@@ -45,12 +45,31 @@ public static class TacticHook
     static HarmonyMethod? _prefix;
     static bool _armed;
 
-    public static void Init(Harmony harmony, List<MethodBase> targets)
+    /// <summary>Hook deliberately not installed (Windows): the window explains instead of waiting forever.</summary>
+    public static bool Unsupported;
+
+    /// <summary>Set when the hook waits for the window (Windows test, 2026-12-17).</summary>
+    public static bool Lazy;
+
+    /// <param name="typed">Prefix takes the TypedValue parameter by name instead of object[] __args
+    /// (pattern used by another FM27 plugin that hooks GameInteropSubsystem on Windows).</param>
+    public static void Init(Harmony harmony, List<MethodBase> targets, bool typed, bool armNow)
     {
         _harmony = harmony;
         _targets = targets;
-        _prefix = new HarmonyMethod(typeof(TacticHook).GetMethod(nameof(CapturePrefix), BindingFlags.Static | BindingFlags.NonPublic));
+        var name = typed ? nameof(TypedCapturePrefix) : nameof(CapturePrefix);
+        _prefix = new HarmonyMethod(typeof(TacticHook).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic));
+        Lazy = !armNow;
+        if (armNow) Arm();
+    }
+
+    /// <summary>Main thread, when the window opens.</summary>
+    public static void ArmIfLazy()
+    {
+        if (!Lazy || _armed) return;
+        Plugin.Logger.LogInfo($"SetData hook: installing on {_targets.Count} method(s) now (window opened)");
         Arm();
+        Plugin.Logger.LogInfo("SetData hook: installed");
     }
 
     public static void Arm()
@@ -85,6 +104,13 @@ public static class TacticHook
     /// we passed in back through SetData; capturing that echo pinned the pre-match tactic during a match.
     /// </summary>
     public static bool OwnWork;
+
+    static void TypedCapturePrefix(SI.Core.TypedValue value)
+    {
+        if (OwnWork || System.DateTime.UtcNow < BindingJobs.BusyUntil) return;
+        try { PiBinding.Observe(value); }
+        catch { }
+    }
 
     static void CapturePrefix(object[] __args)
     {

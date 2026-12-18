@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0 — 2026-12-18
+
+- **Windows works.** The 1.0.0 startup crash is fixed: on Windows the mod now hooks FM only when
+  you first open the window (`[Debug] SetDataHook = onF7`). The first time in a session, switch to
+  another screen and back to Tactics once.
+- The window now opens with **Ctrl+M** instead of F7 (F7 clashed with other FM mods). The key is
+  configurable: `[General] Hotkey` in `BepInEx/config/fm27.manmarking.cfg`.
+- Reset all asks for a second click; a drag is cancelled when FM loses focus; dropping between
+  opponents shows a hint instead of doing nothing; short Mark Position arrows stay dashed.
+- Opponent names no longer overlap ours; window title and hotkey hint in the header; the window
+  fits narrow screens.
+
 ## 1.0.0 — 2026-12-16
 
 First public release.

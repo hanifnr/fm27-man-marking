@@ -8,7 +8,7 @@ using static ManMarking.Marking;
 namespace ManMarking;
 
 /// <summary>
-/// Stage 6: Man Marking window inside FM (UI Toolkit). F7 toggles it.
+/// Stage 6: Man Marking window inside FM (UI Toolkit). The hotkey (default Ctrl+M, see Hotkey) toggles it.
 /// Input is polled from the Input System and hit-tested here (no generic UI Toolkit event callbacks,
 /// which are fragile through IL2CPP interop). Shapes are plain absolutely-positioned elements; lines are
 /// rotated thin boxes. Reads/writes go through Marking's State/Apply on a worker thread.
@@ -29,7 +29,10 @@ public static class InGamePanel
     };
     const long CL = 0x100000, CR = 0x200000;
     static readonly Color Ours = new(.30f, .61f, 1f), Opp = new(1f, .36f, .36f), Arrow = new(1f, .82f, .40f),
-        Grass = new(.12f, .32f, .19f), Chalk = new(.18f, .48f, .28f), Bg = new(.07f, .09f, .12f, 1f), Muted = new(.6f, .65f, .7f);
+        Grass = new(.12f, .32f, .19f), Chalk = new(.18f, .48f, .28f), Bg = new(.07f, .09f, .12f, 1f), Muted = new(.6f, .65f, .7f),
+        BtnBg = new(.11f, .14f, .17f), BtnLine = new(.25f, .3f, .36f), WinLine = new(.2f, .24f, .3f), RowLine = new(.16f, .19f, .24f),
+        Warn = new(1f, .7f, .28f), Error = new(1f, .48f, .48f), Danger = new(1f, .7f, .7f), DangerArmed = new(.55f, .12f, .12f),
+        OppName = new(1f, .82f, .82f), OurName = new(.84f, .9f, 1f);
 
     static VisualElement? _win, _pitch, _layer, _backdrop;
     static bool _closeOnRelease;
@@ -46,11 +49,9 @@ public static class InGamePanel
     static VisualElement? _dragLine;
     static (int Slot, float T) _lastTap = (-1, 0);
     static int _lastFrame = -1;
-    static bool _prevLeft, _prevF7;
+    static bool _prevLeft, _prevHotkey;
     static (long Opp, float T) _lastOppTap = (long.MinValue, 0);
     static (Opt O, Vector2 Down)? _oppPress;
-    static int _ticks, _rateF0;
-    static float _rateT0;
     // our circles and opponents as drawn, for hit-testing
     static readonly List<(int Slot, Vector2 P)> _ourPts = new();
     static readonly List<(Opt O, Vector2 P)> _oppPts = new();
@@ -66,24 +67,17 @@ public static class InGamePanel
         _lastFrame = frame;
 
         var kb = UnityEngine.InputSystem.Keyboard.current;
-        var f7 = kb != null && kb.f7Key.isPressed;
-        if (f7 && !_prevF7) EventSpy.Log("# UI F7: " + Toggle());
-        _prevF7 = f7;
+        var hot = kb != null && Hotkey.IsDown(kb);
+        if (hot && !_prevHotkey) EventSpy.Log($"# UI {Hotkey.Label}: " + Toggle());
+        _prevHotkey = hot;
         // No periodic sync while FM is in the background (minimized: ticks drop to ~0/s, binding jobs pile up);
         // resync once when focus returns.
         var focused = Application.isFocused;
         if (focused && !_wasFocused) _nextSync = 0;
+        if (!focused && _wasFocused) CancelGesture();   // alt-tab mid-drag must not "drop" on return
         _wasFocused = focused;
         if (_win == null) return;
-
-        // diagnostics: how often does our tick run compared to Unity frames?
-        _ticks++;
-        var now = Time.realtimeSinceStartup;
-        if (now - _rateT0 >= 5)
-        {
-            if (_rateT0 > 0) EventSpy.Log($"# UI rate: {_ticks / (now - _rateT0):F1} ticks/s, {(frame - _rateF0) / (now - _rateT0):F1} frames/s");
-            _rateT0 = now; _rateF0 = frame; _ticks = 0;
-        }
+        if (_resetArmedUntil > 0 && Time.realtimeSinceStartup > _resetArmedUntil) DisarmReset();
 
         PollMouse(kb);
         // Until the tactic is captured, check quickly so the panel fills in right after the Tactics screen opens.
@@ -123,6 +117,7 @@ public static class InGamePanel
         if (_win != null) { Hide(); return "hidden"; }
         var doc = Documents().FirstOrDefault(d => d.gameObject.name == HostName && d.rootVisualElement?.panel != null);
         if (doc == null) return $"host {HostName} not found";
+        TacticHook.ArmIfLazy();
         Build(doc.rootVisualElement);
         _nextSync = 0;
         return $"shown on {HostName}";
@@ -134,6 +129,15 @@ public static class InGamePanel
         if (_win == null) return $"host = {name}";
         Hide();
         return Toggle();
+    }
+
+    static void CancelGesture()
+    {
+        _dragLine?.RemoveFromHierarchy();
+        _dragLine = null;
+        _drag = null;
+        _oppPress = null;
+        _prevLeft = false;
     }
 
     static void Hide()
@@ -215,8 +219,10 @@ public static class InGamePanel
             var s0 = a + u * (R + 1);
             var s1 = b - u * (R + 1);
             if (Vector2.Dot(s1 - s0, u) < 2) return;
-            pts = new List<Vector2> { s0, (s0 + s1) / 2, s1 };
-            dashed = false;   // too short for dashes to read
+            // Short dashes so Mark Position (dashed) stays distinguishable from Mark Player (solid).
+            var len = Vector2.Distance(s0, s1);
+            var n = Mathf.Max(2, Mathf.RoundToInt(len / 3f) / 2 * 2);   // even segment count: ends on a dash
+            pts = Enumerable.Range(0, n + 1).Select(i => Vector2.Lerp(s0, s1, i / (float)n)).ToList();
         }
         var end = pts[^1];
         var dir = (end - pts[^2]).normalized;
@@ -294,8 +300,8 @@ public static class InGamePanel
 
     static void StyleButton(Button b, Color? text = null)
     {
-        b.style.backgroundColor = new StyleColor(new Color(.11f, .14f, .17f));
-        Border(b, new Color(.25f, .3f, .36f), 1, 6);
+        b.style.backgroundColor = new StyleColor(BtnBg);
+        Border(b, BtnLine, 1, 6);
         b.style.color = new StyleColor(text ?? Color.white);
         b.style.fontSize = new StyleLength(13f);
         b.style.paddingLeft = b.style.paddingRight = new StyleLength(10f);
@@ -309,16 +315,40 @@ public static class InGamePanel
         // Size from the host panel: pitch as tall as the screen allows, window centred.
         var rw = root.layout.width; var rh = root.layout.height;
         if (float.IsNaN(rw) || rw < 100) { rw = root.worldBound.width; rh = root.worldBound.height; }
-        var k = Mathf.Clamp((rh * 0.94f - Header - Margin) / H, 0.8f, 3f);
+        var kH = (rh * 0.94f - Header - Margin) / H;
+        var kW = (rw * 0.96f - 3 * Margin - SideW) / W;   // narrow screens: keep the side column on screen
+        var k = Mathf.Clamp(Mathf.Min(kH, kW), 0.8f, 3f);
         var winW = Margin + W * k + Margin + SideW + Margin;
         var winH = Header + H * k + Margin;
         var win = Box((rw - winW) / 2, (rh - winH) / 2, winW, winH, Bg);
         win.pickingMode = PickingMode.Position;   // swallow clicks so FM underneath doesn't get them
-        Border(win, new Color(.2f, .24f, .3f), 1, 10);
+        Border(win, WinLine, 1, 10);
 
+        var title = Text("Man marking", Margin, 16, 300, 18, Color.white, win, TextAnchor.MiddleLeft);
+        title.style.unityFontStyleAndWeight = new StyleEnum<FontStyle>(FontStyle.Bold);
+        Text($"{Hotkey.Label} to open / close", Margin + 140, 19, 260, 12, Muted, win, TextAnchor.MiddleLeft);
+
+        // Close: a drawn cross, not a letter "X".
         var close = new Button();
-        close.text = "X";
+        close.text = "";
         StyleButton(close);
+        close.style.width = close.style.height = new StyleLength(30f);
+        close.style.paddingLeft = close.style.paddingRight = close.style.paddingTop = close.style.paddingBottom = new StyleLength(0f);
+        var cross = new VisualElement();
+        cross.style.flexGrow = 1;
+        cross.pickingMode = PickingMode.Ignore;
+        cross.generateVisualContent = (Il2CppSystem.Action<MeshGenerationContext>)(Action<MeshGenerationContext>)(ctx =>
+        {
+            var g = ctx.painter2D;
+            g.strokeColor = Color.white;
+            g.lineWidth = 2;
+            g.lineCap = LineCap.Round;
+            g.BeginPath();
+            g.MoveTo(new Vector2(9, 9)); g.LineTo(new Vector2(19, 19));
+            g.MoveTo(new Vector2(19, 9)); g.LineTo(new Vector2(9, 19));
+            g.Stroke();
+        });
+        close.Add(cross);
         close.style.position = new StyleEnum<Position>(Position.Absolute);
         close.style.right = new StyleLength(14f);
         close.style.top = new StyleLength(12f);
@@ -342,10 +372,14 @@ public static class InGamePanel
         _notice.style.justifyContent = new StyleEnum<Justify>(Justify.Center);
         _notice.style.alignItems = new StyleEnum<Align>(Align.Center);
         var nt = Para(8, 22, Color.white, _notice);
-        nt.text = "Open FM's Tactics screen to sync";
+        nt.text = TacticHook.Unsupported ? "Can't read your tactic" : "Open FM's Tactics screen to sync";
         nt.style.unityTextAlign = new StyleEnum<TextAnchor>(TextAnchor.MiddleCenter);
         var ns = Para(0, 14, Muted, _notice);
-        ns.text = "During a match, use the match's Tactics screen. The panel fills in by itself.";
+        ns.text = TacticHook.Unsupported
+            ? "SetDataHook is off in fm27.manmarking.cfg. Nothing is changed in your game."
+            : TacticHook.Lazy
+                ? "Already on Tactics? Switch to another screen and back once. The panel fills in by itself."
+                : "During a match, use the match's Tactics screen. The panel fills in by itself.";
         ns.style.unityTextAlign = new StyleEnum<TextAnchor>(TextAnchor.MiddleCenter);
         UpdateNotice();
 
@@ -359,8 +393,8 @@ public static class InGamePanel
         side.Add(_table);
         Heading("Warnings", 0, side, out var warnHead);
         _warnHead = warnHead;
-        _warn = Para(0, 13, new Color(1f, .7f, .28f), side);
-        _error = Para(0, 13, new Color(1f, .48f, .48f), side);
+        _warn = Para(0, 13, Warn, side);
+        _error = Para(0, 13, Error, side);
 
         var help = Box(0, H * k - 190, SideW, 150, null, side);
         Heading("How to", 0, help);
@@ -369,7 +403,7 @@ public static class InGamePanel
         {
             ("Drag to opponent", "Mark Position"),
             ("Shift + drag to opponent", "Mark Player"),
-            ("Drag to empty space", "Unmark"),
+            ("Drag away from everyone", "Unmark"),
             ("Double-click our player", "Tighter on / off"),
             ("Double-click opponent", "Position / Player"),
         })
@@ -381,7 +415,9 @@ public static class InGamePanel
 
         var reset = new Button();
         reset.text = "Reset all";
-        StyleButton(reset, new Color(1f, .7f, .7f));
+        StyleButton(reset, Danger);
+        _reset = reset;
+        _resetArmedUntil = 0;
         reset.style.position = new StyleEnum<Position>(Position.Absolute);
         reset.style.left = new StyleLength(0f);
         reset.style.bottom = new StyleLength(0f);
@@ -508,19 +544,27 @@ public static class InGamePanel
             if (to is { } t) ArrowLine(p, t, s.Mode == 35, _layer, obstacles);
         }
 
+        // Name boxes (approximate text width at 9 units) so an opponent's name can dodge ours and every circle.
+        Rect NameBox(string s, Vector2 p, bool below) { var w = Mathf.Min(90, 5.2f * s.Length + 4); return new Rect(p.x - w / 2, below ? p.y + R + 2 : p.y - R - 14, w, 12); }
+        var taken = ours.Select(u => NameBox(Short(u.S.Name), u.P, true))
+            .Concat(obstacles.Select(q => new Rect(q.x - R, q.y - R, 2 * R, 2 * R))).ToList();
         foreach (var (o, p) in opps)
         {
             var c = Box(p.x - R, p.y - R, 2 * R, 2 * R, Opp, _layer);
             Border(c, Opp, 0, R);
+            var name = Short(PersonName(o.Label));
             var below = ParseLabel(o.Label) is { } home && p.y > Pt(home, true).y + 1;
-            Text(Short(PersonName(o.Label)), p.x - 45, below ? p.y + R + 2 : p.y - R - 14, 90, 9, new Color(1f, .82f, .82f), _layer);
+            bool Clashes(bool b) { var r = NameBox(name, p, b); return taken.Any(t => t.Overlaps(r)); }
+            if (Clashes(below) && !Clashes(!below)) below = !below;
+            taken.Add(NameBox(name, p, below));
+            Text(name, p.x - 45, below ? p.y + R + 2 : p.y - R - 14, 90, 9, OppName, _layer);
             _oppPts.Add((o, p));
         }
         foreach (var (s, p) in ours)
         {
             var c = Box(p.x - R, p.y - R, 2 * R, 2 * R, Ours, _layer);
             Border(c, s.Intensity == 33 ? Arrow : Ours, s.Intensity == 33 ? 2.5f : 0, R);
-            Text(Short(s.Name), p.x - 45, p.y + R + 2, 90, 9, new Color(.84f, .9f, 1f), _layer);
+            Text(Short(s.Name), p.x - 45, p.y + R + 2, 90, 9, OurName, _layer);
             _ourPts.Add((s.Slot, p));
         }
 
@@ -559,7 +603,7 @@ public static class InGamePanel
         row.style.flexDirection = new StyleEnum<FlexDirection>(FlexDirection.Row);
         row.style.paddingTop = row.style.paddingBottom = new StyleLength(3f);
         row.style.borderBottomWidth = new StyleFloat(1f);
-        row.style.borderBottomColor = new StyleColor(new Color(.16f, .19f, .24f));
+        row.style.borderBottomColor = new StyleColor(RowLine);
         row.pickingMode = PickingMode.Ignore;
         for (int i = 0; i < cells.Length; i++)
         {
@@ -676,7 +720,8 @@ public static class InGamePanel
         {
             // dropped well away from every opponent: remove the marking target (Tighter is kept)
             var clear = _oppPts.All(o => Vector2.Distance(o.P, cur) > 40);
-            if (clear && _state.slots[d.Slot].Mode != 0) Write(new SetRequest { Slot = d.Slot, Mode = 0 });
+            if (!clear) Note("Dropped between opponents: drop onto an opponent to mark them, or well away from everyone to unmark.");
+            else if (_state.slots[d.Slot].Mode != 0) Write(new SetRequest { Slot = d.Slot, Mode = 0 });
             return;
         }
         var shift = kb != null && kb.shiftKey.isPressed;
@@ -714,7 +759,20 @@ public static class InGamePanel
 
     // ---------------------------------------------------------------- data
 
-    static void ShowError(string s) { if (_error != null) _error.text = s; }
+    static void ShowError(string s)
+    {
+        if (_error == null) return;
+        _error.style.color = new StyleColor(Error);
+        _error.text = s;
+    }
+
+    /// <summary>Neutral hint in the error slot (not a failure), cleared by the next sync like errors.</summary>
+    static void Note(string s)
+    {
+        if (_error == null) return;
+        _error.style.color = new StyleColor(Muted);
+        _error.text = s;
+    }
 
     static void UpdateNotice()
     {
@@ -762,8 +820,24 @@ public static class InGamePanel
         });
     }
 
+    static Button? _reset;
+    static float _resetArmedUntil;
+
+    /// <summary>First click arms (3 s), second click clears: Reset all wipes every slot's marking and has no undo.</summary>
     static void ResetAllClicked()
     {
+        var now = Time.realtimeSinceStartup;
+        if (now > _resetArmedUntil)
+        {
+            _resetArmedUntil = now + 3;
+            if (_reset != null)
+            {
+                _reset.text = "Click again to clear all marking";
+                _reset.style.backgroundColor = new StyleColor(DangerArmed);
+            }
+            return;
+        }
+        DisarmReset();
         _inflight++;
         Task.Run(async () =>
         {
@@ -771,6 +845,14 @@ public static class InGamePanel
             try { await ResetAll(); } catch (Exception e) { err = e.GetBaseException().Message; }
             await MainThread.Run(() => { _inflight--; ShowError(err ?? ""); _nextSync = 0; }, Timeout.InfiniteTimeSpan);
         });
+    }
+
+    static void DisarmReset()
+    {
+        _resetArmedUntil = 0;
+        if (_reset == null) return;
+        _reset.text = "Reset all";
+        _reset.style.backgroundColor = new StyleColor(BtnBg);
     }
 
     static void Sync()

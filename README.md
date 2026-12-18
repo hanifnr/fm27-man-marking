@@ -3,7 +3,7 @@
 A one-screen man-marking editor for Football Manager 27, as a BepInEx 6 (IL2CPP) plugin.
 
 Out of the box FM has your players defend their zones. Proper man-marking means opening each
-player's instructions one by one. This mod puts it all on one screen: press **F7** and drag.
+player's instructions one by one. This mod puts it all on one screen: press **Ctrl+M** and drag.
 
 It only sets FM's own built-in instructions (Mark Tighter, Mark Specific Player, Mark Specific
 Position), the same ones you can set by hand. It does not touch the match engine, and whatever you
@@ -11,7 +11,7 @@ set shows up in FM's normal tactic screens.
 
 ![Demo: drag, Shift + drag, double-click, Reset all](docs/media/demo.gif)
 
-![The Man Marking window (F7) over FM's tactics screen](docs/media/window-1.png)
+![The Man Marking window (Ctrl+M) over FM's tactics screen](docs/media/window-1.png)
 
 What the mod set, in FM's own instruction screen (Mark Tighter + Mark Position):
 
@@ -23,15 +23,18 @@ What the mod set, in FM's own instruction screen (Mark Tighter + Mark Position):
 |---|---|
 | Drag your player onto an opponent | Mark Specific Position (that opponent's position) |
 | Shift + drag onto an opponent | Mark Specific Player |
-| Drag to empty space | Unmark |
+| Drag away from everyone | Unmark |
 | Double-click your player | Mark Tighter on / off |
 | Double-click an opponent | Switch his markers between Position and Player |
-| Reset all | Clear every marking instruction |
-| F7, X or click outside | Close |
+| Reset all (click twice) | Clear every marking instruction |
+| Ctrl+M, X or click outside | Close |
 
 Open FM's **Tactics** screen once per session first; the window tells you if you haven't.
-During a match, open the match's **Tactics** screen, then press F7: changes made there apply to
+During a match, open the match's **Tactics** screen, then press Ctrl+M: changes made there apply to
 the match.
+
+**Changing the key.** Ctrl+M is the Control key on Mac too. If it clashes with another mod, set
+`Hotkey` in `BepInEx/config/fm27.manmarking.cfg` (e.g. `F7`, `Ctrl+K`, `Ctrl+Shift+M`) and restart FM.
 
 Instructions belong to the tactic slot (like all FM player instructions), not to the person:
 whoever plays that slot gets them, and a substitute takes over the instructions of the player
@@ -46,7 +49,7 @@ player to it to read the opponent list from FM, then sets them back.
 |---|---|
 | FM version | tested on 27.2.x (Steam). Other versions show a warning in the window. |
 | macOS | Apple Silicon, with the FM27 BepInEx package below. Tested. |
-| Windows | **on hold:** the mod currently crashes FM on startup on Windows (investigating). Don't install it on Windows for now. |
+| Windows | x64, BepInEx 6 IL2CPP bleeding edge (be.788 or newer). Confirmed working by a Windows tester; reports welcome. |
 | Online / network games | not tested; don't use it there |
 
 ## Install
@@ -58,12 +61,9 @@ player to it to read the opponent list from FM, then sets them back.
    and follow its steps (Terminal lines + Steam launch option). Launch FM27 once.
 2. Unzip this mod's release zip into the `FM27-BepInEx` folder (next to `fm.app`), so you get
    `FM27-BepInEx/BepInEx/plugins/ManMarking/ManMarking.dll`.
-3. Launch FM27, open Tactics, press F7.
+3. Launch FM27, open Tactics, press Ctrl+M.
 
-### Windows (on hold)
-
-> **Don't install on Windows for now.** A startup crash has been reported and is being investigated.
-> The steps below are kept for testing only.
+### Windows
 
 1. Download BepInEx 6 IL2CPP for Windows x64, build be.788 (the build the mod is compiled against):
    [BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.788+5b766a3.zip](https://builds.bepinex.dev/projects/bepinex_be/788/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.788%2B5b766a3.zip)
@@ -72,8 +72,15 @@ player to it to read the opponent list from FM, then sets them back.
    for the main menu; the first launch takes longer while BepInEx generates its files.
 2. Unzip this mod's release zip into the same game folder, so you get
    `BepInEx/plugins/ManMarking/ManMarking.dll`.
-3. Launch FM27, open Tactics, press F7. If it doesn't load, please open an issue with
-   `BepInEx/LogOutput.log` attached.
+3. Launch FM27, open Tactics, press Ctrl+M. The first time in a session, switch to another screen
+   and back to Tactics once so the mod can read your tactic. If it doesn't load, please open an
+   issue with `BepInEx/LogOutput.log` attached.
+
+### Updating
+
+Delete the old `BepInEx/plugins/ManMarking` folder first, then unzip the new release. Make sure
+there is only one `ManMarking.dll` anywhere under `BepInEx/plugins`: with two, BepInEx silently
+loads one of them, which may be the old one.
 
 ## Uninstall
 

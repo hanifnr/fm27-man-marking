@@ -24,7 +24,7 @@ body:
     attributes:
       label: Mod version
       description: From `LogOutput.log` ("FM27 Man Marking x.y.z loaded") or the release name
-      placeholder: e.g. 1.0.0
+      placeholder: e.g. 1.1.0
     validations:
       required: true
   - type: input
